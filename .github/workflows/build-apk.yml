@@ -13,18 +13,22 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Unpack project
+        run: unzip -o project.zip -d _unpacked
+      - name: Find and build
         run: |
-          unzip -o project.zip -d _unpacked
-          shopt -s dotglob
-          mv _unpacked/* .
-          rm -rf _unpacked
-      - name: Fix line endings
-        run: sed -i 's/\r$//' gradlew
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
+          set -e
+          echo "Zawartość _unpacked:"
+          find _unpacked -maxdepth 3
+          GRADLEW=$(find _unpacked -name gradlew -type f | head -n 1)
+          echo "Znaleziono gradlew: $GRADLEW"
+          if [ -z "$GRADLEW" ]; then echo "BRAK GRADLEW W ZIPIE!"; exit 1; fi
+          DIR=$(dirname "$GRADLEW")
+          echo "Katalog projektu: $DIR"
+          cd "$DIR"
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+          ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: ToyotaDisplay-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
