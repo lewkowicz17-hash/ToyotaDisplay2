@@ -17,22 +17,27 @@ jobs:
       - name: Find and build
         run: |
           set -e
-          echo "Zawartość _unpacked:"
-          find _unpacked -maxdepth 4
           GRADLEW=$(find _unpacked -name gradlew -type f | head -n 1)
-          echo "Znaleziono gradlew: $GRADLEW"
           if [ -z "$GRADLEW" ]; then echo "BRAK GRADLEW W ZIPIE!"; exit 1; fi
           DIR=$(dirname "$GRADLEW")
           echo "Katalog projektu: $DIR"
           cd "$DIR"
-          ls -la app/src/main/ || true
-          MANIFEST=$(find . -name "AndroidManifest.xml" -o -name "AndroidManifest" | head -n 1)
-          echo "Znaleziono manifest: $MANIFEST"
-          if [ -n "$MANIFEST" ] && [ "$MANIFEST" != "app/src/main/AndroidManifest.xml" ]; then
-            echo "Kopiuję manifest do app/src/main/AndroidManifest.xml"
-            mkdir -p app/src/main
-            cp "$MANIFEST" app/src/main/AndroidManifest.xml
+          echo "Pliki w app/src/main:"
+          ls -la app/src/main/
+          if [ -f app/src/main/AndroidManifest.xml.xml ]; then
+            echo "Poprawiam nazwę AndroidManifest.xml.xml -> AndroidManifest.xml"
+            mv app/src/main/AndroidManifest.xml.xml app/src/main/AndroidManifest.xml
           fi
+          if [ ! -f app/src/main/AndroidManifest.xml ]; then
+            echo "Nadal brak AndroidManifest.xml – szukam w całym projekcie..."
+            FOUND=$(find . -name "AndroidManifest*" -type f | head -n 1)
+            echo "Znaleziono: $FOUND"
+            if [ -n "$FOUND" ]; then
+              mkdir -p app/src/main
+              cp "$FOUND" app/src/main/AndroidManifest.xml
+            fi
+          fi
+          ls -la app/src/main/
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
           ./gradlew assembleDebug
