@@ -1,0 +1,52 @@
+name: Build APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Unpack project
+        run: unzip -o project.zip -d _unpacked
+      - name: Find and build
+        run: |
+          set -e
+          GRADLEW=$(find _unpacked -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then echo "BRAK GRADLEW W ZIPIE!"; exit 1; fi
+          DIR=$(dirname "$GRADLEW")
+          echo "Katalog projektu: $DIR"
+          cd "$DIR"
+          ls -la app/src/main/
+          # Popraw nazwę manifestu, jeśli ma podwójne rozszerzenie lub brak .xml
+          if [ -f app/src/main/AndroidManifest.xml.xml ]; then
+            mv app/src/main/AndroidManifest.xml.xml app/src/main/AndroidManifest.xml
+          fi
+          if [ -f app/src/main/AndroidManifest.xml.txt ]; then
+            mv app/src/main/AndroidManifest.xml.txt app/src/main/AndroidManifest.xml
+          fi
+          if [ -f app/src/main/AndroidManifest.txt ]; then
+            mv app/src/main/AndroidManifest.txt app/src/main/AndroidManifest.xml
+          fi
+          if [ ! -f app/src/main/AndroidManifest.xml ]; then
+            FOUND=$(find . -name "AndroidManifest*" -type f | head -n 1)
+            if [ -n "$FOUND" ]; then
+              echo "Znaleziono manifest: $FOUND – kopiuję jako AndroidManifest.xml"
+              cp "$FOUND" app/src/main/AndroidManifest.xml
+            else
+              echo "BRAK ANDROIDMANIFEST!"; exit 1
+            fi
+          fi
+          ls -la app/src/main/
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ToyotaDisplay-debug-apk
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
